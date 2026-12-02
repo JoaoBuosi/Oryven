@@ -11,6 +11,7 @@ struct BackendProcess(Mutex<Option<Child>>);
 
 fn bootstrap_log_path() -> Option<PathBuf> {
     let base = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir());
     let dir = base.join(".oryven-mvp").join("logs");
@@ -28,6 +29,18 @@ fn bootstrap_log(message: &str) {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn bundled_backend_name() -> &'static str { "oryven-backend.exe" }
+
+#[cfg(not(target_os = "windows"))]
+fn bundled_backend_name() -> &'static str { "oryven-backend" }
+
+#[cfg(target_os = "windows")]
+fn development_python() -> &'static str { "python" }
+
+#[cfg(not(target_os = "windows"))]
+fn development_python() -> &'static str { "python3" }
+
 fn spawn_backend(app: &tauri::AppHandle) -> Result<Child, String> {
     if let Ok(explicit) = std::env::var("ORYVEN_BACKEND_EXE") {
         return Command::new(explicit)
@@ -38,7 +51,7 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<Child, String> {
     // Production installer places the backend next to oryven.exe.
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(exe_dir) = current_exe.parent() {
-            let sibling = exe_dir.join("oryven-backend.exe");
+            let sibling = exe_dir.join(bundled_backend_name());
             bootstrap_log(&format!("checking sibling backend: {}", sibling.display()));
             if sibling.is_file() {
                 return Command::new(&sibling)
@@ -52,7 +65,7 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<Child, String> {
     }
 
     if let Ok(resource_dir) = app.path().resource_dir() {
-        let bundled = resource_dir.join("oryven-backend.exe");
+        let bundled = resource_dir.join(bundled_backend_name());
         bootstrap_log(&format!("checking resource backend: {}", bundled.display()));
         if bundled.is_file() {
             return Command::new(&bundled)
@@ -69,7 +82,7 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<Child, String> {
     for root in candidates {
         let backend = root.join("backend");
         if backend.join("oryven").is_dir() {
-            return Command::new("python")
+            return Command::new(development_python())
                 .args(["-m", "oryven"])
                 .env("PYTHONPATH", &backend)
                 .current_dir(&root)
