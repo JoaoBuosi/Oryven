@@ -63,7 +63,7 @@ class RegisterRequest(BaseModel):
 
 class EmailCodeRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[A-Za-z0-9]{6}$")
 
 class EmailOnlyRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
